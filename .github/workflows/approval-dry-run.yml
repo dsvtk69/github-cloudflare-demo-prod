@@ -1,0 +1,9 @@
+name: Approval gate dry run
+on: workflow_dispatch
+permissions: {}
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - run: echo "Dry run only; no Cloudflare deployment"
