@@ -1,0 +1,42 @@
+name: Checked demo deployment
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Compare with demo test site
+        run: |
+          mkdir -p site
+          cp index.html site/index.html
+          curl -fsSL https://github-cloudflare-demo-test.pages.dev/ -o tested-index.html
+          cmp site/index.html tested-index.html
+          sha256sum site/index.html
+          echo "Candidate commit: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo "Bytes match demo test site. Download checked-demo and test index.html before approval." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: checked-demo
+          path: site/
+          if-no-files-found: error
+  deploy:
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: checked-demo
+          path: site
+      - name: Deploy to demo production
+        uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4.176.1"
+          command: pages deploy site --project-name=github-cloudflare-demo-prod --branch=main
